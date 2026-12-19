@@ -1,0 +1,44 @@
+stages:
+  - security
+
+sql_migration_security_check:
+  stage: security
+  image: python:3.12-slim
+  variables:
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+    DEVSECOPS_DB_PATH: "$CI_PROJECT_DIR/data/ci_devsecops.db"
+    # Oracle sandbox (optional) - configure as masked CI/CD variables.
+    # If not set, the app uses SIMULATED_SANDBOX fallback automatically.
+    ORACLE_HOST: "${ORACLE_HOST:-localhost}"
+    ORACLE_PORT: "${ORACLE_PORT:-1521}"
+    ORACLE_SERVICE: "${ORACLE_SERVICE:-FREEPDB1}"
+    ORACLE_USER: "${ORACLE_USER:-}"
+    ORACLE_PASSWORD: "${ORACLE_PASSWORD:-}"
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install fastapi uvicorn sqlparse pyyaml jinja2 python-multipart httpx oracledb
+    - mkdir -p data
+    - uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+    - echo "Started DevSecOps API"
+    - sleep 5
+    - python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health',timeout=5).read(); print('API ready')"
+  script:
+    # Validate each SQL migration in merge request (example: migrations/*.sql)
+    # Adjust the path/glob to match your repo layout.
+    - |
+      set -e
+      FOUND=0
+      for f in migrations/*.sql; do
+        if [ -f "$f" ]; then
+          FOUND=1
+          echo "==== Validating $f ===="
+          python scripts/ci_check.py "$f" --api http://localhost:8000
+        fi
+      done
+      if [ "$FOUND" -eq 0 ]; then
+        echo "No SQL migrations found under migrations/*.sql. Skipping security gate."
+      fi
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  after_script:
+    - pkill -f "uvicorn app.main:app" || true

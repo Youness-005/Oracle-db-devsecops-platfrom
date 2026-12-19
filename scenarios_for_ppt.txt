@@ -1,0 +1,17 @@
+--
+app/main.py:89:        "name": "S1 - Compliant: Create orders table",
+app/main.py-90-        "type": "COMPLIANT",
+app/main.py-91-        "filename": "V001__create_orders.sql",
+app/main.py-92-        "sql": """-- Migration: create orders table
+app/main.py-93-CREATE TABLE app_orders (
+app/main.py-94-    order_id      NUMBER PRIMARY KEY,
+app/main.py-95-    customer_id    NUMBER NOT NULL,
+app/main.py-96-    amount         NUMBER(10,2),
+app/main.py-97-    created_at     DATE DEFAULT SYSDATE
+app/main.py-98-);
+app/main.py-99-
+app/main.py-100-CREATE INDEX idx_orders_customer ON app_orders(customer_id);
+app/main.py-101-""",
+app/main.py-102-    },
+app/main.py-103-    {
+app/main.py-104-        "id": "S2",

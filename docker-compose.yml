@@ -1,0 +1,45 @@
+services:
+  oracle-free:
+    image: gvenzl/oracle-free:slim
+    container_name: oracle-devsecops-sandbox
+    ports:
+      - "${ORACLE_PORT:-1521}:1521"
+    environment:
+      # Container initialization password (used by image setup). Set in .env, never hardcode.
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      # Optional application user for sandbox execution.
+      APP_USER: ${ORACLE_USER:-devsecops_sandbox}
+      APP_USER_PASSWORD: ${ORACLE_PASSWORD}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+
+  # Optional: run the DevSecOps web app in a container
+  devsecops-app:
+    image: python:3.12-slim
+    container_name: oracle-devsecops-app
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: sh -c "pip install --no-cache-dir fastapi uvicorn sqlparse pyyaml jinja2 python-multipart httpx oracledb && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    environment:
+      ORACLE_HOST: oracle-free
+      ORACLE_PORT: 1521
+      ORACLE_SERVICE: ${ORACLE_SERVICE:-FREEPDB1}
+      ORACLE_USER: ${ORACLE_USER:-devsecops_sandbox}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      DEVSECOPS_DB_PATH: /app/data/devsecops.db
+    depends_on:
+      oracle-free:
+        condition: service_healthy
+    profiles:
+      - app
+
+volumes:
+  oracle-data:

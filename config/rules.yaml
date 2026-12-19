@@ -1,0 +1,90 @@
+rules:
+- id: SEC-001
+  name: Excessive privileges
+  severity: CRITICAL
+  action: BLOCK
+  enabled: true
+  description: Detects grants of excessive or dangerous database privileges.
+  remediation: Apply least-privilege. Grant only required object privileges to a specific role/user. Avoid DBA, ALL PRIVILEGES,
+    ADMIN OPTION, and grants to PUBLIC.
+  patterns:
+  - pattern: \bGRANT\s+DBA\b
+    message: GRANT DBA detected
+  - pattern: \bGRANT\s+ALL\s+PRIVILEGES\b
+    message: GRANT ALL PRIVILEGES detected
+  - pattern: \bWITH\s+ADMIN\s+OPTION\b
+    message: WITH ADMIN OPTION detected
+  - pattern: \bGRANT\b.+\bTO\s+PUBLIC\b
+    message: Grant to PUBLIC detected
+- id: SEC-002
+  name: Destructive operations
+  severity: CRITICAL
+  action: BLOCK
+  enabled: true
+  description: Detects destructive SQL operations that can cause irreversible data loss.
+  remediation: Avoid DROP/TRUNCATE in automated migrations. Use soft-deletes or archival. For DELETE, always include a restrictive
+    WHERE clause and run in a controlled change window.
+  patterns:
+  - pattern: \bDROP\s+TABLE\b
+    message: DROP TABLE detected
+  - pattern: \bDROP\s+USER\b
+    message: DROP USER detected
+  - pattern: \bTRUNCATE\s+TABLE\b
+    message: TRUNCATE TABLE detected
+  - pattern: \bDELETE\s+FROM\b
+    message: DELETE FROM without WHERE clause detected
+    match_type: delete_without_where
+- id: SEC-003
+  name: Hardcoded credentials
+  severity: CRITICAL
+  action: BLOCK
+  enabled: true
+  description: Detects hardcoded passwords in SQL scripts (e.g., IDENTIFIED BY literals).
+  remediation: Do not hardcode passwords in SQL migrations. Use Oracle Wallet, vault-managed secrets, or environment-injected
+    deployment tooling. Replace literals with placeholders managed outside source control.
+  patterns:
+  - pattern: \bIDENTIFIED\s+BY\s+["']([^"']+)["']
+    message: Hardcoded password literal in IDENTIFIED BY detected
+  - pattern: \bIDENTIFIED\s+BY\s+(?!EXTERNALLY\b|GLOBALLY\b|VALUES\b)([A-Za-z0-9_@$#]+)\b
+    message: Hardcoded password value in IDENTIFIED BY detected
+- id: SEC-004
+  name: High-impact schema/system changes
+  severity: HIGH
+  action: FLAG
+  enabled: true
+  description: Detects high-impact database or system-level changes requiring DBA/security review.
+  remediation: Route through DBA change-control. Provide rollback plan, maintenance window, and security review approval before
+    execution.
+  patterns:
+  - pattern: \bALTER\s+SYSTEM\b
+    message: ALTER SYSTEM detected
+  - pattern: \bALTER\s+DATABASE\b
+    message: ALTER DATABASE detected
+  - pattern: \bCREATE\s+USER\b
+    message: CREATE USER detected
+  - pattern: \bALTER\s+USER\b
+    message: ALTER USER detected
+- id: SEC-005
+  name: Risky table alterations
+  severity: MEDIUM
+  action: FLAG
+  enabled: true
+  description: Detects risky table alterations that may cause data loss or performance impact.
+  remediation: Verify data backup/migration plan. For DROP COLUMN/MODIFY ensure dependent apps are updated and indexes/constraints
+    are reviewed.
+  patterns:
+  - pattern: \bDROP\s+COLUMN\b
+    message: DROP COLUMN detected
+  - pattern: \bMODIFY\s*\(
+    message: MODIFY column detected
+- id: SEC-006
+  name: Unfiltered mass UPDATE
+  severity: CRITICAL
+  action: BLOCK
+  enabled: true
+  description: Detects UPDATE statements missing a WHERE clause, which overwrite all rows in a table.
+  remediation: Always include a restrictive WHERE clause on UPDATE statements and verify target row counts first.
+  patterns:
+  - pattern: \bUPDATE\s+[A-Z0-9_."]+\s+SET\b(?![^;]*\bWHERE\b)
+    message: Unfiltered mass UPDATE
+    match_type: regex

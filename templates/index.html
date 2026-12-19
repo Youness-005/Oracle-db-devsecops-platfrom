@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oracle SQL DevSecOps - Migration Security Validation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50:'#eef4ff',100:'#dbe8ff',500:'#4f6ef7',600:'#3b5bdb',700:'#2f4ab8',900:'#0f172a' },
+            ink: { 900:'#0f172a', 700:'#334155', 500:'#64748b' }
+          },
+          boxShadow: {
+            soft: '0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.04)'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+    .code-area { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+    .nav-item.active { background: #eef2ff; color: #3b5bdb; font-weight: 600; }
+    .dark .nav-item.active { background: rgba(99,102,241,.15); color: #a5b4fc; }
+    .nav-item.active .nav-icon { color: #4f6ef7; }
+    .dark .nav-item.active .nav-icon { color: #a5b4fc; }
+    .step-pill { transition: all .2s ease; }
+    .scroll-thin::-webkit-scrollbar { height: 8px; width: 8px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+    .dark .scroll-thin::-webkit-scrollbar-thumb { background: #475569; }
+    .fade-in { animation: fadeIn .2s ease-in; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px);} to { opacity:1; transform: translateY(0);} }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(16px);} to { opacity:1; transform: translateX(0);} }
+    .slide-in { animation: slideIn .2s ease-out; }
+    .remediation-pulse { animation: pulseRing 1.5s ease-in-out infinite; }
+    @keyframes pulseRing { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.35);} 70% { box-shadow: 0 0 0 8px rgba(239,68,68,0);} 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0);} }
+  </style>
+</head>
+<body class="h-full bg-[#f5f7fb] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+  <div class="min-h-full flex">
+
+    <!-- Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col w-[270px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 min-h-screen sticky top-0 self-start">
+      <div class="px-5 py-5 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold shadow-sm">DV</div>
+          <div>
+            <div class="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">DB DevSecOps</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">Oracle Migration Security</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-3 py-4">
+        <p class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Workspace</p>
+        <nav class="space-y-1" id="sidebarNav">
+          <button class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition" data-tab="tab-scanner">
+            <svg class="nav-icon w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
+            <span class="flex-1 text-left">Pipeline Scanner</span>
+          </button>
+          <button class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition" data-tab="tab-rules">
+            <svg class="nav-icon w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"/></svg>
+            <span class="flex-1 text-left">Security Rules</span>
+          </button>
+          <button class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition" data-tab="tab-exceptions">
+            <svg class="nav-icon w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15a2.25 2.25 0 0 1 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25Z"/></svg>
+            <span class="flex-1 text-left">Exceptions &amp; RBAC</span>
+            <span id="exceptionsNavBadge" class="hidden min-w-[20px] h-5 px-1.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 text-[10px] font-semibold items-center justify-center">0</span>
+          </button>
+          <button class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition" data-tab="tab-audit">
+            <svg class="nav-icon w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+            <span class="flex-1 text-left">Scan History</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Remediation inbox (left side block) -->
+      <div class="px-3 py-4 border-t border-slate-200 dark:border-slate-800 flex-1 min-h-0 flex flex-col">
+        <div class="flex items-center justify-between px-3 mb-2">
+          <div class="flex items-center gap-2">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Remediation</p>
+            <span id="remediationBadge" class="hidden min-w-[20px] h-5 px-1.5 rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 text-[10px] font-semibold items-center justify-center">0</span>
+          </div>
+          <button id="clearRemediationBtn" class="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hidden">Clear</button>
+        </div>
+        <div id="remediationInbox" class="space-y-2 overflow-y-auto scroll-thin pr-1 flex-1">
+          <div id="remediationEmpty" class="px-3 py-6 text-center">
+            <div class="mx-auto w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-2">
+              <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">No pending remediations.</p>
+            <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Blocked scans will appear here.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800">
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-3">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">Signed in as</div>
+          <div class="mt-1 flex items-center gap-2">
+            <div class="w-7 h-7 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 flex items-center justify-center text-xs font-semibold">U</div>
+            <span id="sidebarRoleLabel" class="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">Developer</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <div class="flex-1 min-w-0">
+      <!-- Top bar -->
+      <header class="sticky top-0 z-20 bg-[#f5f7fb]/90 dark:bg-slate-950/90 backdrop-blur border-b border-slate-200/80 dark:border-slate-800">
+        <div class="px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <!-- Mobile brand -->
+            <div class="lg:hidden h-9 w-9 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-sm">DV</div>
+            <div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Workspace / <span id="breadcrumbPage">Pipeline Scanner</span></p>
+              <h1 id="pageTitle" class="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Pipeline Scanner</h1>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 shadow-sm">
+              <span class="text-xs text-slate-500 dark:text-slate-400">Role</span>
+              <select id="roleSelect" class="bg-transparent text-sm font-medium focus:outline-none text-slate-700 dark:text-slate-200">
+                <option value="Developer">Developer</option>
+                <option value="Security / DBA Manager">Security / DBA Manager</option>
+              </select>
+            </div>
+            <button id="resetDemoBtn" class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-sm">Reset Demo</button>
+            <button id="themeToggle" class="px-3 py-2 text-sm rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 hover:opacity-90 shadow-sm">
+              <span id="themeToggleLabel">Dark mode</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile nav -->
+        <div class="lg:hidden px-4 sm:px-6 pb-3 flex gap-2 overflow-x-auto scroll-thin">
+          <button class="tab-btn-mobile nav-item active px-3 py-2 rounded-lg text-sm whitespace-nowrap border border-transparent" data-tab="tab-scanner">Scanner</button>
+          <button class="tab-btn-mobile nav-item px-3 py-2 rounded-lg text-sm whitespace-nowrap text-slate-600 dark:text-slate-300 border border-transparent" data-tab="tab-rules">Rules</button>
+          <button class="tab-btn-mobile nav-item px-3 py-2 rounded-lg text-sm whitespace-nowrap text-slate-600 dark:text-slate-300 border border-transparent" data-tab="tab-exceptions">Exceptions</button>
+          <button class="tab-btn-mobile nav-item px-3 py-2 rounded-lg text-sm whitespace-nowrap text-slate-600 dark:text-slate-300 border border-transparent" data-tab="tab-audit">History</button>
+        </div>
+      </header>
+
+      <main class="px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+      <!-- TAB 1: Scanner -->
+      <section id="tab-scanner" class="tab-panel space-y-5">
+        <!-- Pipeline stepper -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="font-semibold text-slate-900 dark:text-white">DevSecOps Pipeline</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Live status per validation run</p>
+            </div>
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Pipeline active
+            </span>
+          </div>
+          <div id="pipelineStepper" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <!-- steps injected -->
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <!-- Left: input -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-soft space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-semibold text-slate-900 dark:text-white">SQL Migration Input</h2>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Paste SQL, upload a .sql file, or load a test scenario.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer shadow-sm">
+                  Upload .sql
+                  <input id="sqlFileInput" type="file" accept=".sql,.txt" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Test dataset scenario</label>
+                <select id="scenarioSelect" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400">
+                  <option value="">-- Select a scenario --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Filename</label>
+                <input id="filenameInput" type="text" value="migration.sql" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400">SQL script</label>
+                <span id="lineCount" class="text-xs text-slate-400">0 lines</span>
+              </div>
+              <textarea id="sqlInput" rows="16" spellcheck="false" class="code-area w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-950 text-slate-100 p-4 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-blue-500/40" placeholder="-- Paste Oracle SQL migration here..."></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <button id="runValidationBtn" class="px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm shadow-sm">Run Security Validation</button>
+              <button id="clearSqlBtn" class="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm">Clear</button>
+              <span id="runStatus" class="text-sm text-slate-500 dark:text-slate-400"></span>
+            </div>
+          </div>
+
+          <!-- Right: results -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-soft space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h2 class="font-semibold text-slate-900 dark:text-white">Validation Result</h2>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Line-by-line findings, remediation, and sandbox output.</p>
+              </div>
+              <div id="verdictBadge" class="px-3 py-1.5 rounded-full text-sm font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">No scan yet</div>
+            </div>
+
+            <div id="resultSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <!-- summary cards -->
+            </div>
+
+            <div>
+              <h3 class="text-sm font-semibold mb-2 text-slate-800 dark:text-slate-100">Findings (annotated by line)</h3>
+              <div class="overflow-auto border border-slate-200 dark:border-slate-800 rounded-xl scroll-thin max-h-72">
+                <table class="min-w-full text-sm">
+                  <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 sticky top-0">
+                    <tr>
+                      <th class="px-3 py-2.5 text-left font-medium">Line</th>
+                      <th class="px-3 py-2.5 text-left font-medium">Rule</th>
+                      <th class="px-3 py-2.5 text-left font-medium">Severity</th>
+                      <th class="px-3 py-2.5 text-left font-medium">Message / Snippet</th>
+                      <th class="px-3 py-2.5 text-left font-medium">Remediation</th>
+                    </tr>
+                  </thead>
+                  <tbody id="findingsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                    <tr><td colspan="5" class="px-3 py-8 text-center text-slate-500">Run a validation to see findings.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-sm font-semibold mb-2 text-slate-800 dark:text-slate-100">Oracle Sandbox Execution</h3>
+              <div id="sandboxPanel" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 text-sm text-slate-600 dark:text-slate-300 min-h-[90px]">
+                No sandbox run yet.
+              </div>
+            </div>
+
+            <div id="postScanActions" class="hidden border-t border-slate-200 dark:border-slate-800 pt-4 space-y-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="downloadJsonBtn" class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">Download JSON Report</button>
+                <button id="downloadHtmlBtn" class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">Download HTML Report</button>
+                <button id="markFpBtn" class="px-3 py-2 text-sm rounded-lg border border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30">Mark as False Positive</button>
+              </div>
+              <div id="exceptionFormWrap" class="hidden bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-xl p-4 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="text-sm font-semibold text-amber-800 dark:text-amber-300">Submit Exception Justification (Developer)</h4>
+                  <span class="text-xs text-amber-700 dark:text-amber-400">Auto-queued for FLAGGED/BLOCKED scans</span>
+                </div>
+                <textarea id="exceptionJustification" rows="3" class="w-full rounded-lg border border-amber-200 dark:border-amber-800 bg-white dark:bg-slate-950 px-3 py-2 text-sm" placeholder="Business justification, rollback plan, compensating controls..."></textarea>
+                <div class="flex items-center gap-2">
+                  <button id="submitExceptionBtn" class="px-3 py-2 text-sm rounded-lg bg-amber-600 hover:bg-amber-700 text-white">Submit Exception Justification</button>
+                  <span id="exceptionSubmitStatus" class="text-xs text-slate-500"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Rules -->
+      <section id="tab-rules" class="tab-panel hidden space-y-5">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="font-semibold text-slate-900 dark:text-white">Security Rules Manager</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Rules are loaded from <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">config/rules.yaml</code>. Toggle or add custom rules.</p>
+            </div>
+            <button id="refreshRulesBtn" class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">Refresh</button>
+          </div>
+          <div class="overflow-auto border border-slate-200 dark:border-slate-800 rounded-xl scroll-thin">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-medium">Enabled</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Rule ID</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Name</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Severity</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Action</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Description / Patterns</th>
+                </tr>
+              </thead>
+              <tbody id="rulesTableBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="addRuleCard" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-soft">
+          <h3 class="font-semibold mb-3 text-slate-900 dark:text-white">Add Custom Rule</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Rule ID</label>
+              <input id="newRuleId" placeholder="SEC-006" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Name</label>
+              <input id="newRuleName" placeholder="Rule name" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Severity</label>
+              <select id="newRuleSeverity" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm">
+                <option>CRITICAL</option><option>HIGH</option><option selected>MEDIUM</option><option>LOW</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Action</label>
+              <select id="newRuleAction" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm">
+                <option>BLOCK</option><option selected>FLAG</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Description</label>
+              <input id="newRuleDesc" placeholder="What this rule detects" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Remediation</label>
+              <input id="newRuleRemediation" placeholder="How to fix" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
+            </div>
+          </div>
+          <div class="mt-3">
+            <label class="block text-xs font-medium text-slate-500 mb-1">Regex pattern (Python regex, case-insensitive)</label>
+            <input id="newRulePattern" placeholder="e.g. \bNOLOGGING\b" class="code-area w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
+          </div>
+          <div class="mt-3 flex items-center gap-3">
+            <button id="addRuleBtn" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Add Rule</button>
+            <span id="addRuleStatus" class="text-sm text-slate-500"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Exceptions -->
+      <section id="tab-exceptions" class="tab-panel hidden space-y-5 pt-2 scroll-mt-32">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="font-semibold text-slate-900 dark:text-white">Exceptions & RBAC Gate</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Developers submit exception requests for FLAGGED/BLOCKED scans. Security / DBA Manager approves or rejects (approval re-runs sandbox).</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-500">Current role:</span>
+              <span id="currentRoleBadge" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-medium">Developer</span>
+              <button id="refreshExceptionsBtn" class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">Refresh</button>
+            </div>
+          </div>
+
+          <div id="exceptionsRoleNote" class="mb-4 p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-sm text-blue-800 dark:text-blue-200"></div>
+          <div id="oracleResultBanner" class="hidden mb-4 p-3 rounded-lg border text-sm"></div>
+
+          <div class="overflow-auto border border-slate-200 dark:border-slate-800 rounded-xl scroll-thin">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-medium">Req ID</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Scan</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Verdict / Severity</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Requested By</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Justification</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Status</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Action</th>
+                </tr>
+              </thead>
+              <tbody id="exceptionsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                <tr><td colspan="7" class="px-3 py-6 text-center text-slate-500">No exception requests.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-soft">
+          <h3 class="font-semibold mb-2 text-slate-900 dark:text-white">How the gate works</h3>
+          <ul class="text-sm text-slate-600 dark:text-slate-300 space-y-1 list-disc pl-5">
+            <li><span class="font-medium">Developer</span> runs a scan in the Scanner tab and submits an exception request when a migration is FLAGGED or BLOCKED.</li>
+            <li><span class="font-medium">Security / DBA Manager</span> reviews the justification and can Approve or Reject.</li>
+            <li>On <span class="font-medium">Approve</span>, the system re-runs the Oracle sandbox step and marks the scan as <span class="font-mono">APPROVED_WITH_EXCEPTION</span> (audit logged).</li>
+            <li>On <span class="font-medium">Reject</span>, the original blocking/flagged verdict remains.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- TAB 4: History -->
+      <section id="tab-audit" class="tab-panel hidden space-y-5">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Scan History</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Review previous scans and download validation reports.</p>
+          </div>
+          <button id="refreshKpisBtn" class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-sm">Refresh</button>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-soft">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div>
+              <h3 class="font-semibold text-slate-900 dark:text-white">Scan History & Reports</h3>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Download a JSON or printable HTML validation report for any scan.</p>
+            </div>
+          </div>
+          <div class="overflow-auto border border-slate-200 dark:border-slate-800 rounded-xl scroll-thin max-h-96">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 sticky top-0">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-medium">ID</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Time</th>
+                  <th class="px-3 py-2.5 text-left font-medium">File</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Executed By</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Verdict</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Severity</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Latency</th>
+                  <th class="px-3 py-2.5 text-left font-medium">FP</th>
+                  <th class="px-3 py-2.5 text-left font-medium">Report</th>
+                </tr>
+              </thead>
+              <tbody id="scanHistoryBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      </main>
+
+      <footer class="px-4 sm:px-6 lg:px-8 pb-8 text-xs text-slate-500 dark:text-slate-400">
+        <div class="border-t border-slate-200 dark:border-slate-800 pt-4 flex flex-wrap justify-between gap-2">
+          <span>Oracle SQL DevSecOps PoC &bull; FastAPI + SQLite + SQLParse + Oracle Sandbox (optional)</span>
+          <span>Pipeline: SQL Input &rarr; Static Analysis &rarr; Policy Check &rarr; Oracle Sandbox &rarr; Verdict</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+<!-- RBAC Action Modal -->
+<div id="rbacActionModal" class="hidden fixed inset-0 z-50 items-center justify-center p-4">
+  <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" data-modal-close="backdrop"></div>
+  <div class="relative w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl">
+    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700">
+      <h3 id="rbacModalTitle" class="text-base font-semibold text-slate-900 dark:text-slate-100">Action</h3>
+      <p id="rbacModalSubtitle" class="mt-1 text-xs text-slate-500 dark:text-slate-400"></p>
+    </div>
+    <div class="px-5 py-4 space-y-3">
+      <label id="rbacModalLabel" for="rbacModalNote" class="block text-sm font-medium text-slate-700 dark:text-slate-200">Note</label>
+      <textarea id="rbacModalNote" rows="4" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder=""></textarea>
+      <p id="rbacModalHint" class="hidden text-xs text-slate-500 dark:text-slate-400"></p>
+    </div>
+    <div class="px-5 py-4 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-2">
+      <button id="rbacModalCancel" type="button" class="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">Cancel</button>
+      <button id="rbacModalConfirm" type="button" class="px-3 py-2 text-sm rounded-lg text-white bg-blue-600 hover:bg-blue-700">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Remediation Modal -->
+<div id="remediationModal" class="hidden fixed inset-0 z-50 items-center justify-center p-4">
+  <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" data-remediation-close="backdrop"></div>
+  <div class="relative w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-start justify-between gap-4">
+      <div class="flex items-start gap-3">
+        <div class="mt-0.5 w-9 h-9 rounded-lg bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">Remediation Required</h3>
+          <p id="remediationModalMeta" class="mt-1 text-xs text-slate-500 dark:text-slate-400"></p>
+        </div>
+      </div>
+      <button id="remediationModalClose" class="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="px-5 py-4 max-h-[65vh] overflow-y-auto scroll-thin">
+      <div id="remediationModalBody" class="space-y-3"></div>
+    </div>
+    <div class="px-5 py-4 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+      <p class="text-xs text-slate-500 dark:text-slate-400">Review the findings below and update the SQL before re-running validation.</p>
+      <button id="remediationModalGoScanner" class="px-3 py-2 text-sm rounded-lg bg-blue-600 hover:bg-blue-700 text-white">Go to Scanner</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toastHost" class="fixed top-4 right-4 z-[60] space-y-2 pointer-events-none"></div>
+
+<script>
+(() => {
+  // ---------- State ----------
+  let currentScan = null;
+  let scenarios = [];
+  let auditLogs = [];
+  let scansCache = [];
+  let remediationItems = []; // { key, scanId, filename, createdAt, findings, read }
+
+  const $ = (id) => document.getElementById(id);
+  const roleSelect = $('roleSelect');
+
+  function getRole() { return roleSelect.value; }
+  function isManager() { return getRole() === 'Security / DBA Manager'; }
+
+  function esc(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '-';
+    try { const d = new Date(iso); return d.toLocaleString(); } catch { return iso; }
+  }
+
+  function verdictClasses(v) {
+    const map = {
+      'APPROVED': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+      'APPROVED_WITH_EXCEPTION': 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300',
+      'FLAGGED': 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+      'BLOCKED': 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+      'COMPLETED': 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
+      'SKIPPED': 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+      'PASSED': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+      'FAILED': 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+      'SIMULATED': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300',
+      'PENDING': 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+      'REJECTED': 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
+      'NONE': 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+    };
+    return map[v] || 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+  }
+
+  function sevClasses(s) {
+    const map = {
+      'CRITICAL': 'text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-950/30',
+      'HIGH': 'text-orange-700 bg-orange-50 dark:text-orange-300 dark:bg-orange-950/30',
+      'MEDIUM': 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-950/30',
+      'LOW': 'text-slate-700 bg-slate-100 dark:text-slate-300 dark:bg-slate-800',
+    };
+    return map[s] || 'text-slate-600 bg-slate-100 dark:text-slate-300 dark:bg-slate-800';
+  }
+
+  async function api(path, opts = {}) {
+    const res = await fetch(path, {
+      headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+      ...opts,
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+    if (!res.ok) {
+      const msg = (data && (data.detail || data.message)) || `Request failed (${res.status})`;
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  // ---------- Theme ----------
+  function initTheme() {
+    const saved = localStorage.getItem('theme');
+    const preferDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const dark = saved ? saved === 'dark' : preferDark;
+    document.documentElement.classList.toggle('dark', dark);
+    $('themeToggleLabel').textContent = dark ? 'Light mode' : 'Dark mode';
+  }
+  $('themeToggle').addEventListener('click', () => {
+    const dark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', dark);
+    localStorage.setItem('theme', dark ? 'dark' : 'light');
+    $('themeToggleLabel').textContent = dark ? 'Light mode' : 'Dark mode';
+  });
+
+  // ---------- Tabs / Sidebar nav ----------
+  const tabBtns = Array.from(document.querySelectorAll('.nav-item[data-tab]'));
+  const tabPanels = Array.from(document.querySelectorAll('.tab-panel'));
+  const pageMeta = {
+    'tab-scanner': { title: 'Pipeline Scanner', crumb: 'Pipeline Scanner' },
+    'tab-rules': { title: 'Security Rules', crumb: 'Security Rules' },
+    'tab-exceptions': { title: 'Exceptions & RBAC Gate', crumb: 'Exceptions & RBAC' },
+    'tab-audit': { title: 'Scan History', crumb: 'Scan History' },
+  };
+
+  function showTab(tabId) {
+    tabBtns.forEach(btn => {
+      const active = btn.dataset.tab === tabId;
+      btn.classList.toggle('active', active);
+      // mobile buttons need a bit of visual reset
+      if (btn.classList.contains('tab-btn-mobile')) {
+        btn.classList.toggle('text-slate-600', !active);
+        btn.classList.toggle('dark:text-slate-300', !active);
+      }
+    });
+    tabPanels.forEach(p => p.classList.toggle('hidden', p.id !== tabId));
+    const meta = pageMeta[tabId] || { title: 'Dashboard', crumb: 'Dashboard' };
+    $('pageTitle').textContent = meta.title;
+    $('breadcrumbPage').textContent = meta.crumb;
+    if (tabId === 'tab-rules') loadRules();
+    if (tabId === 'tab-exceptions') { renderRoleUI(); loadExceptions(); }
+    if (tabId === 'tab-audit') { loadKpis(); loadAudit(); loadScanHistory(); }
+  }
+  tabBtns.forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+
+  // ---------- Role ----------
+  function renderRoleUI() {
+    const role = getRole();
+    $('currentRoleBadge').textContent = role;
+    const sideLabel = $('sidebarRoleLabel');
+    if (sideLabel) sideLabel.textContent = role;
+    const note = $('exceptionsRoleNote');
+    if (isManager()) {
+      note.className = 'mb-4 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-sm text-emerald-800 dark:text-emerald-200';
+      note.innerHTML = '<span class="font-semibold">Security / DBA Manager view:</span> You can approve or reject pending exception requests. Approval re-runs the Oracle sandbox and marks the scan as <span class="font-mono">APPROVED_WITH_EXCEPTION</span>.';
+    } else {
+      note.className = 'mb-4 p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-sm text-blue-800 dark:text-blue-200';
+      note.innerHTML = '<span class="font-semibold">Developer view:</span> You can submit exception requests from the Scanner tab for FLAGGED/BLOCKED scans. Switch to "Security / DBA Manager" to approve/reject.';
+    }
+  }
+  roleSelect.addEventListener('change', () => {
+    renderRoleUI();
+    loadExceptions();
+    renderPostScanActions();
+  });
+
+  // ---------- Remediation inbox + notification ----------
+  function remediationKey(scanId) { return 'scan:' + scanId; }
+
+  function renderRemediationInbox() {
+    const container = $('remediationInbox');
+    const badge = $('remediationBadge');
+    const clearBtn = $('clearRemediationBtn');
+    const count = remediationItems.length;
+    badge.textContent = String(count);
+    badge.classList.toggle('hidden', count === 0);
+    badge.classList.toggle('inline-flex', count > 0);
+    clearBtn.classList.toggle('hidden', count === 0);
+
+    if (!count) {
+      container.innerHTML = `
+        <div id="remediationEmpty" class="px-3 py-6 text-center">
+          <div class="mx-auto w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-2">
+            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">No pending remediations.</p>
+          <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Blocked scans will appear here.</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = remediationItems.map(item => {
+      const findingsCount = (item.findings || []).length;
+      return `
+        <button class="remediation-item w-full text-left p-3 rounded-xl border border-red-200/80 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/20 hover:bg-red-50 dark:hover:bg-red-950/30 transition group" data-rem-key="${esc(item.key)}">
+          <div class="flex items-start gap-2.5">
+            <div class="mt-0.5 w-7 h-7 rounded-lg bg-red-100 text-red-600 dark:bg-red-900/50 dark:text-red-300 flex items-center justify-center shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-red-700 dark:text-red-300">Scan #${esc(item.scanId)} blocked</span>
+                <span class="text-[10px] text-slate-400">${esc((item.createdAt || '').toString().slice(11, 19) || '')}</span>
+              </div>
+              <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 truncate">${esc(item.filename || 'migration.sql')}</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${findingsCount} finding${findingsCount === 1 ? '' : 's'} need remediation</p>
+            </div>
+          </div>
+        </button>`;
+    }).join('');
+
+    container.querySelectorAll('.remediation-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = remediationItems.find(r => r.key === btn.dataset.remKey);
+        if (item) openRemediationModal(item);
+      });
+    });
+  }
+
+  function addRemediationToInbox(item) {
+    // avoid duplicates per scan
+    if (remediationItems.some(r => r.key === item.key)) return;
+    remediationItems.unshift(item);
+    renderRemediationInbox();
+  }
+
+  function removeRemediationFromInbox(key) {
+    remediationItems = remediationItems.filter(r => r.key !== key);
+    renderRemediationInbox();
+  }
+
+  $('clearRemediationBtn').addEventListener('click', () => {
+    remediationItems = [];
+    renderRemediationInbox();
+  });
+
+  function openRemediationModal(item) {
+    const modal = $('remediationModal');
+    const meta = $('remediationModalMeta');
+    const body = $('remediationModalBody');
+    meta.textContent = `Scan #${item.scanId} • ${item.filename || 'migration.sql'} • ${fmtTime(item.createdAt)} • ${item.verdict}`;
+
+    const findings = item.findings || [];
+    if (!findings.length) {
+      body.innerHTML = '<div class="p-4 rounded-lg bg-slate-50 dark:bg-slate-800 text-sm text-slate-600 dark:text-slate-300">No remediation details were captured for this scan.</div>';
+    } else {
+      body.innerHTML = findings.map((f, idx) => `
+        <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+          <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800/70 flex flex-wrap items-center gap-2 justify-between">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-xs font-mono text-slate-500">#${idx + 1}</span>
+              <span class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">${esc(f.rule_name || f.rule_id || 'Finding')}</span>
+              <span class="text-xs font-mono text-slate-400">${esc(f.rule_id || '')}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${sevClasses(f.severity)}">${esc(f.severity || 'N/A')}</span>
+              <span class="text-[11px] text-slate-500">Line ${esc(f.line)}</span>
+            </div>
+          </div>
+          <div class="px-4 py-3 space-y-3">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Issue</p>
+              <p class="text-sm text-slate-700 dark:text-slate-200">${esc(f.message || '')}</p>
+              ${f.snippet ? `<pre class="code-area mt-2 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-lg p-3 overflow-x-auto whitespace-pre-wrap">${esc(f.snippet)}</pre>` : ''}
+            </div>
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Recommended remediation</p>
+              <p class="text-sm text-slate-700 dark:text-slate-200">${esc(f.remediation || 'No remediation provided.')}</p>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeRemediationModal() {
+    const modal = $('remediationModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  $('remediationModalClose').addEventListener('click', closeRemediationModal);
+  $('remediationModal').addEventListener('click', (e) => {
+    if (e.target && e.target.dataset && e.target.dataset.remediationClose === 'backdrop') closeRemediationModal();
+  });
+  $('remediationModalGoScanner').addEventListener('click', () => {
+    closeRemediationModal();
+    showTab('tab-scanner');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeRemediationModal();
+  });
+
+  function showRemediationNotification(scanResult) {
+    if (!scanResult || scanResult.verdict !== 'BLOCKED') return;
+
+    const item = {
+      key: remediationKey(scanResult.id),
+      scanId: scanResult.id,
+      filename: scanResult.filename || 'migration.sql',
+      createdAt: scanResult.created_at || new Date().toISOString(),
+      verdict: scanResult.verdict,
+      findings: (scanResult.findings || []).filter(f => f && (f.remediation || f.message)),
+      read: false,
+    };
+
+    // If it's already in inbox, don't spam; but still allow a toast? better skip duplicate
+    // (but a new scan will have a new id anyway)
+    const host = $('toastHost');
+    const el = document.createElement('div');
+    el.className = 'pointer-events-auto w-[360px] rounded-xl border border-red-200 dark:border-red-900/70 bg-white dark:bg-slate-900 shadow-xl overflow-hidden slide-in cursor-pointer';
+    el.innerHTML = `
+      <div class="p-4">
+        <div class="flex items-start gap-3">
+          <div class="w-9 h-9 rounded-lg bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300 flex items-center justify-center shrink-0 remediation-pulse">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-sm font-semibold text-slate-900 dark:text-white">Remediation</p>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 font-medium">BLOCKED</span>
+            </div>
+            <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">SQL verification blocked for <span class="font-medium">${esc(item.filename)}</span>. Click to view remediation.</p>
+            <div class="mt-2 flex items-center gap-2">
+              <span class="text-[11px] text-blue-600 dark:text-blue-400 font-medium">View remediation</span>
+              <span class="text-[11px] text-slate-400">• auto-moves in 5s</span>
+            </div>
+          </div>
+          <button type="button" class="remediation-toast-close shrink-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 -mt-1 -mr-1 p-1" aria-label="Dismiss">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="h-1 bg-red-100 dark:bg-red-950/40">
+        <div class="h-full bg-red-500" style="width:100%; transition: width 5s linear;" data-remediation-progress></div>
+      </div>
+    `;
+
+    let handled = false;
+    const dismiss = () => { if (el.isConnected) el.remove(); };
+    const moveToInbox = () => {
+      if (handled) return;
+      handled = true;
+      addRemediationToInbox(item);
+      dismiss();
+    };
+    const openNow = () => {
+      if (handled) return;
+      handled = true;
+      item.read = true;
+      // Do not move to inbox when clicked (per requirement) - user read it now.
+      dismiss();
+      openRemediationModal(item);
+    };
+
+    // animate progress bar
+    requestAnimationFrame(() => {
+      const bar = el.querySelector('[data-remediation-progress]');
+      if (bar) { bar.style.width = '0%'; }
+    });
+
+    const timer = setTimeout(() => {
+      if (!handled) moveToInbox();
+    }, 5000);
+
+    el.addEventListener('click', (e) => {
+      const closeBtn = e.target.closest('.remediation-toast-close');
+      if (closeBtn) {
+        e.stopPropagation();
+        // Treat explicit dismiss as "not read now" -> move to inbox
+        clearTimeout(timer);
+        moveToInbox();
+        return;
+      }
+      clearTimeout(timer);
+      openNow();
+    });
+
+    host.appendChild(el);
+  }
+
+
+  // ---------- Pipeline Stepper ----------
+  function defaultPipeline() {
+    return [
+      { name: '1. SQL Input', status: 'PENDING', detail: 'Waiting for SQL input.' },
+      { name: '2. Static Analysis', status: 'PENDING', detail: 'SQL will be parsed and scanned for risky patterns.' },
+      { name: '3. Policy Check', status: 'PENDING', detail: 'Findings will be evaluated against security rules.' },
+      { name: '4. Oracle Sandbox', status: 'PENDING', detail: 'Approved migrations are test-executed in sandbox (or simulated).' },
+      { name: '5. Final Verdict', status: 'PENDING', detail: 'Final decision will appear here.' },
+    ];
+  }
+
+  function stepIcon(status) {
+    const map = {
+      'COMPLETED': '✓', 'PASSED': '✓', 'APPROVED': '✓', 'APPROVED_WITH_EXCEPTION': '✓',
+      'SIMULATED': '~', 'SKIPPED': '–', 'PENDING': '•',
+      'FAILED': '!', 'BLOCKED': '✕', 'FLAGGED': '⚠'
+    };
+    return map[status] || '•';
+  }
+
+  function stepColor(status) {
+    if (['COMPLETED','PASSED','APPROVED','APPROVED_WITH_EXCEPTION'].includes(status)) return 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/20';
+    if (['FAILED','BLOCKED'].includes(status)) return 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/20';
+    if (['FLAGGED'].includes(status)) return 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20';
+    if (['SIMULATED'].includes(status)) return 'border-indigo-300 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-950/20';
+    if (['SKIPPED'].includes(status)) return 'border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/40';
+    return 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+  }
+
+  function renderPipeline(steps) {
+    const container = $('pipelineStepper');
+    container.innerHTML = steps.map((s, idx) => `
+      <div class="step-pill rounded-xl border p-3 ${stepColor(s.status)}">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Step ${idx + 1}</span>
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${verdictClasses(s.status)}">${esc(stepIcon(s.status))}</span>
+        </div>
+        <div class="font-medium text-sm">${esc(s.name.replace(/^\d+\.\s*/, ''))}</div>
+        <div class="mt-1"><span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${verdictClasses(s.status)}">${esc(s.status)}</span></div>
+        <p class="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">${esc(s.detail || '')}</p>
+      </div>
+    `).join('');
+  }
+
+  // ---------- Scenarios ----------
+  async function loadScenarios() {
+    try {
+      const data = await api('/api/scenarios');
+      scenarios = data.scenarios || [];
+      const sel = $('scenarioSelect');
+      sel.innerHTML = '<option value="">-- Select a scenario --</option>' +
+        scenarios.map(s => `<option value="${esc(s.id)}">${esc(s.name)} [${esc(s.type)}]</option>`).join('');
+    } catch (e) {
+      console.error('Failed to load scenarios', e);
+    }
+  }
+
+  $('scenarioSelect').addEventListener('change', (e) => {
+    const sc = scenarios.find(s => s.id === e.target.value);
+    if (!sc) return;
+    $('sqlInput').value = sc.sql;
+    $('filenameInput').value = sc.filename;
+    updateLineCount();
+  });
+
+  // ---------- SQL input helpers ----------
+  function updateLineCount() {
+    const lines = $('sqlInput').value.split('\n').length;
+    $('lineCount').textContent = lines + ' line' + (lines === 1 ? '' : 's');
+  }
+  $('sqlInput').addEventListener('input', updateLineCount);
+
+  $('sqlFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    $('sqlInput').value = text;
+    $('filenameInput').value = file.name;
+    updateLineCount();
+    e.target.value = '';
+  });
+
+  $('clearSqlBtn').addEventListener('click', () => {
+    $('sqlInput').value = '';
+    $('filenameInput').value = 'migration.sql';
+    $('scenarioSelect').value = '';
+    updateLineCount();
+  });
+
+  // ---------- Validation ----------
+  function renderSummary(result) {
+    const findings = result.findings || [];
+    const critical = findings.filter(f => f.severity === 'CRITICAL').length;
+    const high = findings.filter(f => f.severity === 'HIGH').length;
+    const medium = findings.filter(f => (f.severity === 'MEDIUM' || f.severity === 'LOW')).length;
+    const cards = [
+      { label: 'Verdict', value: result.verdict, cls: verdictClasses(result.verdict) },
+      { label: 'Max Severity', value: result.max_severity || 'NONE', cls: result.max_severity ? sevClasses(result.max_severity) : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
+      { label: 'Findings', value: String(findings.length), cls: findings.length ? 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300' },
+      { label: 'Latency', value: (result.latency_ms ?? 0) + ' ms', cls: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100' },
+    ];
+    $('resultSummary').innerHTML = cards.map(c => `
+      <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-slate-50/50 dark:bg-slate-950/30">
+        <div class="text-xs text-slate-500 dark:text-slate-400">${esc(c.label)}</div>
+        <div class="mt-1"><span class="inline-block px-2 py-1 rounded text-sm font-semibold ${c.cls}">${esc(c.value)}</span></div>
+      </div>
+    `).join('');
+
+    if (findings.length > 0) {
+      $('resultSummary').insertAdjacentHTML('beforeend', `
+        <div class="col-span-2 sm:col-span-4 text-xs text-slate-500 dark:text-slate-400 -mt-1">
+          Breakdown: <span class="text-red-600 dark:text-red-400 font-medium">${critical} Critical</span> &middot;
+          <span class="text-orange-600 dark:text-orange-400 font-medium">${high} High</span> &middot;
+          <span class="text-amber-600 dark:text-amber-400 font-medium">${medium} Medium/Low</span>
+          &middot; Statements parsed: ${result.statement_count ?? '-'}
+        </div>
+      `);
+    }
+  }
+
+  function renderFindings(findings) {
+    const tbody = $('findingsTableBody');
+    if (!findings || findings.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="px-3 py-8 text-center text-emerald-600 dark:text-emerald-400">No security findings. SQL passed static policy checks.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = findings.map(f => `
+      <tr class="align-top">
+        <td class="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-slate-600 dark:text-slate-400">${esc(f.line)}</td>
+        <td class="px-3 py-2.5 whitespace-nowrap">
+          <div class="font-medium text-xs font-mono text-slate-900 dark:text-slate-100">${esc(f.rule_id)}</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">${esc(f.rule_name || '')}</div>
+        </td>
+        <td class="px-3 py-2.5 whitespace-nowrap">
+          <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${sevClasses(f.severity)}">${esc(f.severity)}</span>
+          <div class="text-[11px] text-slate-500 mt-1">${esc(f.action)}</div>
+        </td>
+        <td class="px-3 py-2.5">
+          <div class="text-sm text-slate-800 dark:text-slate-200">${esc(f.message)}</div>
+          ${f.snippet ? `<pre class="code-area mt-1 text-xs bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded p-2 overflow-x-auto whitespace-pre-wrap">${esc(f.snippet)}</pre>` : ''}
+        </td>
+        <td class="px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300">${esc(f.remediation || '')}</td>
+      </tr>
+    `).join('');
+  }
+
+  function renderSandbox(sandbox) {
+    const panel = $('sandboxPanel');
+    if (!sandbox) {
+      panel.innerHTML = '<span class="text-slate-500">No sandbox run.</span>';
+      return;
+    }
+    const status = sandbox.status || 'UNKNOWN';
+    const exec = sandbox.executed || [];
+    const rows = exec.map(e => `
+      <tr>
+        <td class="px-2 py-1.5 font-mono text-xs">${esc(e.index)}</td>
+        <td class="px-2 py-1.5"><span class="px-2 py-0.5 rounded text-[11px] font-semibold ${verdictClasses(e.status === 'OK' ? 'PASSED' : (e.status === 'SIMULATED_OK' ? 'SIMULATED' : (e.status === 'ERROR' ? 'FAILED' : 'SKIPPED')))}">${esc(e.status)}</span></td>
+        <td class="px-2 py-1.5"><pre class="code-area text-xs whitespace-pre-wrap">${esc(e.statement || '')}</pre></td>
+        <td class="px-2 py-1.5 text-xs text-slate-600 dark:text-slate-300">${esc(e.message || '')}</td>
+      </tr>
+    `).join('');
+
+    panel.innerHTML = `
+      <div class="flex flex-wrap items-center gap-2 mb-2">
+        <span class="px-2 py-1 rounded text-xs font-semibold ${verdictClasses(status === 'SIMULATED' ? 'SIMULATED' : (status === 'PASSED' ? 'PASSED' : (status === 'FAILED' ? 'FAILED' : 'SKIPPED')))}">${esc(status)}</span>
+        <span class="text-xs text-slate-500 dark:text-slate-400">Mode: ${esc(sandbox.mode || 'N/A')}</span>
+        ${sandbox.latency_ms != null ? `<span class="text-xs text-slate-500 dark:text-slate-400">Sandbox latency: ${esc(sandbox.latency_ms)} ms</span>` : ''}
+      </div>
+      <p class="text-sm mb-2">${esc(sandbox.message || '')}</p>
+      ${exec.length ? `
+      <div class="overflow-auto border border-slate-200 dark:border-slate-800 rounded-lg">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-100 dark:bg-slate-800/70">
+            <tr><th class="px-2 py-1.5 text-left text-xs font-medium">#</th><th class="px-2 py-1.5 text-left text-xs font-medium">Status</th><th class="px-2 py-1.5 text-left text-xs font-medium">Statement</th><th class="px-2 py-1.5 text-left text-xs font-medium">Message</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 dark:divide-slate-800">${rows}</tbody>
+        </table>
+      </div>` : '<div class="text-xs text-slate-500">No statement execution details.</div>'}
+    `;
+  }
+
+  function renderVerdictBadge(verdict) {
+    const badge = $('verdictBadge');
+    badge.textContent = verdict || 'No scan yet';
+    badge.className = `px-3 py-1.5 rounded-full text-sm font-semibold ${verdict ? verdictClasses(verdict) : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`;
+  }
+
+  function renderPostScanActions() {
+    const wrap = $('postScanActions');
+    const exWrap = $('exceptionFormWrap');
+    if (!currentScan) {
+      wrap.classList.add('hidden');
+      return;
+    }
+    wrap.classList.remove('hidden');
+    const canRequest = (currentScan.verdict === 'FLAGGED' || currentScan.verdict === 'BLOCKED') &&
+                       currentScan.exception_status !== 'APPROVED';
+    if (canRequest && !isManager()) {
+      exWrap.classList.remove('hidden');
+    } else if (canRequest && isManager()) {
+      exWrap.classList.add('hidden');
+    } else {
+      exWrap.classList.add('hidden');
+    }
+    $('markFpBtn').textContent = currentScan.false_positive ? 'Unmark False Positive' : 'Mark as False Positive';
+  }
+
+  function renderScanResult(result) {
+    currentScan = result;
+    renderVerdictBadge(result.verdict);
+    renderSummary(result);
+    renderFindings(result.findings || []);
+    renderSandbox(result.sandbox || result.sandbox_details || {});
+    renderPipeline(result.pipeline || defaultPipeline());
+    renderPostScanActions();
+  }
+
+  async function runValidation() {
+    const sql = $('sqlInput').value;
+    if (!sql.trim()) {
+      alert('Please provide SQL content (paste, upload, or select a scenario).');
+      return;
+    }
+    const btn = $('runValidationBtn');
+    btn.disabled = true;
+    btn.classList.add('opacity-60');
+    $('runStatus').textContent = 'Running pipeline...';
+    try {
+      const result = await api('/api/validate', {
+        method: 'POST',
+        body: JSON.stringify({
+          sql,
+          filename: $('filenameInput').value || 'migration.sql',
+          source: 'ui',
+          role: getRole(),
+        })
+      });
+      renderScanResult(result);
+      $('runStatus').textContent = `Scan #${result.id} completed (${result.verdict}).`;
+      // Show remediation notification when SQL verification is blocked
+      showRemediationNotification(result);
+      // refresh background data
+      loadScanHistory();
+      loadKpis();
+      loadAudit();
+      loadExceptions();
+    } catch (e) {
+      $('runStatus').textContent = 'Error: ' + e.message;
+      alert('Validation failed: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('opacity-60');
+    }
+  }
+  $('runValidationBtn').addEventListener('click', runValidation);
+
+  // ---------- Post-scan actions ----------
+  $('downloadJsonBtn').addEventListener('click', () => {
+    if (!currentScan) return;
+    window.open(`/api/scans/${currentScan.id}/report?format=json`, '_blank');
+  });
+  $('downloadHtmlBtn').addEventListener('click', () => {
+    if (!currentScan) return;
+    window.open(`/api/scans/${currentScan.id}/report?format=html`, '_blank');
+  });
+
+  $('markFpBtn').addEventListener('click', async () => {
+    if (!currentScan) return;
+    const newVal = !currentScan.false_positive;
+    const note = newVal ? prompt('Optional analyst note for false positive marking:', 'Reviewed: rule match was acceptable in this context.') : null;
+    try {
+      await api(`/api/scans/${currentScan.id}/false-positive`, {
+        method: 'POST',
+        body: JSON.stringify({ false_positive: newVal, analyst_note: note })
+      });
+      currentScan.false_positive = newVal;
+      renderPostScanActions();
+      loadKpis();
+      loadScanHistory();
+      loadAudit();
+    } catch (e) {
+      alert('Failed to update false positive flag: ' + e.message);
+    }
+  });
+
+  $('submitExceptionBtn').addEventListener('click', async () => {
+    if (!currentScan) return;
+    const justification = $('exceptionJustification').value.trim();
+    if (!justification) { alert('Please provide a business justification.'); return; }
+    $('exceptionSubmitStatus').textContent = 'Submitting...';
+    try {
+      const res = await api(`/api/exceptions/scan/${currentScan.id}/justification`, {
+        method: 'POST',
+        body: JSON.stringify({
+          scan_id: currentScan.id,
+          requested_by: getRole() === 'Developer' ? 'Developer' : getRole(),
+          justification
+        })
+      });
+      $('exceptionSubmitStatus').textContent = `Exception justification submitted for request #${res.id}.`;
+      currentScan.exception_status = 'PENDING';
+      $('exceptionJustification').value = '';
+      renderPostScanActions();
+      loadExceptions();
+      loadAudit();
+      loadScanHistory();
+    } catch (e) {
+      $('exceptionSubmitStatus').textContent = 'Error: ' + e.message;
+      alert('Failed to submit justification: ' + e.message);
+    }
+  });
+
+  // ---------- Rules ----------
+  async function loadRules() {
+    try {
+      const data = await api('/api/rules');
+      const rules = data.rules || [];
+      const tbody = $('rulesTableBody');
+      tbody.innerHTML = rules.map(r => `
+        <tr class="align-top">
+          <td class="px-3 py-2.5">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" ${r.enabled ? 'checked' : ''} data-rule-id="${esc(r.id)}" class="rule-toggle rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span class="text-xs ${r.enabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${r.enabled ? 'Active' : 'Inactive'}</span>
+            </label>
+          </td>
+          <td class="px-3 py-2.5 font-mono text-xs whitespace-nowrap">${esc(r.id)}</td>
+          <td class="px-3 py-2.5 font-medium">${esc(r.name)}</td>
+          <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded text-xs font-semibold ${sevClasses(r.severity)}">${esc(r.severity)}</span></td>
+          <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded text-xs font-semibold ${r.action === 'BLOCK' ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'}">${esc(r.action)}</span></td>
+          <td class="px-3 py-2.5">
+            <div class="text-sm">${esc(r.description || '')}</div>
+            <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">Remediation: ${esc(r.remediation || '')}</div>
+            <div class="mt-2 flex flex-wrap gap-1">
+              ${(r.patterns || []).map(p => `<span class="code-area text-[11px] px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">${esc(p.message || p.pattern || '')}</span>`).join('')}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+      tbody.querySelectorAll('.rule-toggle').forEach(cb => {
+        cb.addEventListener('change', async (e) => {
+          const ruleId = e.target.dataset.ruleId;
+          try {
+            await api(`/api/rules/${encodeURIComponent(ruleId)}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ enabled: e.target.checked })
+            });
+            loadRules();
+            loadAudit();
+          } catch (err) {
+            alert('Failed to toggle rule: ' + err.message);
+            e.target.checked = !e.target.checked;
+          }
+        });
+      });
+    } catch (e) {
+      console.error(e);
+      $('rulesTableBody').innerHTML = `<tr><td colspan="6" class="px-3 py-6 text-center text-red-600">Failed to load rules: ${esc(e.message)}</td></tr>`;
+    }
+  }
+  $('refreshRulesBtn').addEventListener('click', loadRules);
+
+  $('addRuleBtn').addEventListener('click', async () => {
+    const payload = {
+      id: $('newRuleId').value.trim(),
+      name: $('newRuleName').value.trim(),
+      severity: $('newRuleSeverity').value,
+      action: $('newRuleAction').value,
+      enabled: true,
+      description: $('newRuleDesc').value.trim(),
+      remediation: $('newRuleRemediation').value.trim(),
+      patterns: [{ pattern: $('newRulePattern').value.trim(), message: $('newRuleName').value.trim() || 'Custom rule match' }]
+    };
+    if (!payload.id || !payload.name || !payload.description || !payload.remediation || !payload.patterns[0].pattern) {
+      $('addRuleStatus').textContent = 'Please fill all fields.';
+      return;
+    }
+    try {
+      await api('/api/rules', { method: 'POST', body: JSON.stringify(payload) });
+      $('addRuleStatus').textContent = `Rule ${payload.id} added.`;
+      ['newRuleId','newRuleName','newRuleDesc','newRuleRemediation','newRulePattern'].forEach(id => $(id).value = '');
+      loadRules();
+      loadAudit();
+    } catch (e) {
+      $('addRuleStatus').textContent = 'Error: ' + e.message;
+    }
+  });
+
+  // ---------- RBAC Modal ----------
+  function openRbacModal({ title, subtitle = '', label = 'Note', value = '', placeholder = '', confirmText = 'Confirm', confirmClass = 'bg-blue-600 hover:bg-blue-700', hint = '' }) {
+    const modal = $('rbacActionModal');
+    const titleEl = $('rbacModalTitle');
+    const subEl = $('rbacModalSubtitle');
+    const labelEl = $('rbacModalLabel');
+    const noteEl = $('rbacModalNote');
+    const confirmBtn = $('rbacModalConfirm');
+    const cancelBtn = $('rbacModalCancel');
+    const hintEl = $('rbacModalHint');
+
+    titleEl.textContent = title;
+    subEl.textContent = subtitle;
+    subEl.classList.toggle('hidden', !subtitle);
+    labelEl.textContent = label;
+    noteEl.value = value;
+    noteEl.placeholder = placeholder;
+    hintEl.textContent = hint;
+    hintEl.classList.toggle('hidden', !hint);
+    confirmBtn.textContent = confirmText;
+    confirmBtn.className = `px-3 py-2 text-sm rounded-lg text-white ${confirmClass}`;
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    setTimeout(() => { noteEl.focus(); noteEl.select(); }, 0);
+
+    return new Promise((resolve) => {
+      let done = false;
+      const cleanup = (result) => {
+        if (done) return;
+        done = true;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        confirmBtn.removeEventListener('click', onConfirm);
+        cancelBtn.removeEventListener('click', onCancel);
+        modal.removeEventListener('click', onBackdrop);
+        document.removeEventListener('keydown', onKey);
+        resolve(result);
+      };
+      const onConfirm = () => cleanup(noteEl.value);
+      const onCancel = () => cleanup(null);
+      const onBackdrop = (e) => { if (e.target && e.target.dataset && e.target.dataset.modalClose === 'backdrop') cleanup(null); };
+      const onKey = (e) => {
+        if (e.key === 'Escape') cleanup(null);
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') cleanup(noteEl.value);
+      };
+      confirmBtn.addEventListener('click', onConfirm);
+      cancelBtn.addEventListener('click', onCancel);
+      modal.addEventListener('click', onBackdrop);
+      document.addEventListener('keydown', onKey);
+    });
+  }
+
+  // ---------- Exceptions ----------
+  async function loadExceptions() {
+    try {
+      const data = await api('/api/exceptions');
+      const items = data.exceptions || [];
+      // update sidebar badge for pending exceptions
+      const pending = items.filter(x => x.status === 'PENDING').length;
+      const navBadge = $('exceptionsNavBadge');
+      if (navBadge) {
+        navBadge.textContent = String(pending);
+        navBadge.classList.toggle('hidden', pending === 0);
+        navBadge.classList.toggle('inline-flex', pending > 0);
+      }
+
+      const tbody = $('exceptionsTableBody');
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-3 py-6 text-center text-slate-500">No exception requests.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map(ex => {
+        const canAct = isManager() && ex.status === 'PENDING';
+        const sqlText = ex.sql_content || ex.sql_text || '';
+        const findings = ex.findings || [];
+        const findingsSummary = findings.length
+          ? findings.slice(0, 4).map(f => `${f.rule_id || f.rule || ''}${f.severity ? ' ('+f.severity+')' : ''}`).join(', ') + (findings.length > 4 ? ` +${findings.length - 4} more` : '')
+          : 'No findings';
+        return `
+        <tr class="align-top">
+          <td class="px-3 py-2.5 font-mono text-xs">#${esc(ex.id)}</td>
+          <td class="px-3 py-2.5 text-sm min-w-[280px]">
+            <div class="font-medium">Scan #${esc(ex.scan_id)}</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">${esc(ex.filename || '')}</div>
+            <div class="text-xs text-slate-400">${esc(fmtTime(ex.created_at))}</div>
+            <details class="mt-2 group" ${ex.status === 'PENDING' ? 'open' : ''}>
+              <summary class="cursor-pointer text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline select-none">View SQL</summary>
+              <div class="mt-2">
+                <pre class="max-h-36 overflow-y-auto rounded-md bg-slate-950 text-slate-100 border border-slate-800 p-2 text-[11px] leading-4 whitespace-pre-wrap font-mono">${esc(sqlText || '(no SQL)')}</pre>
+                <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400"><span class="font-medium">Findings:</span> ${esc(findingsSummary)}</div>
+              </div>
+            </details>
+          </td>
+          <td class="px-3 py-2.5">
+            <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold ${verdictClasses(ex.scan_verdict)}">${esc(ex.scan_verdict || '')}</span>
+            <div class="mt-1 text-xs text-slate-500">${esc(ex.max_severity || 'N/A')}</div>
+          </td>
+          <td class="px-3 py-2.5 text-sm">${esc(ex.requested_by || '')}</td>
+          <td class="px-3 py-2.5 text-sm text-slate-700 dark:text-slate-300 max-w-md">
+            <div class="whitespace-pre-wrap">${esc(ex.justification || '')}</div>
+            ${ex.status === 'PENDING' ? `<button class="edit-justification mt-2 px-2 py-1 text-xs rounded border border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30" data-scan-id="${ex.scan_id}" data-filename="${esc(ex.filename || '')}" data-justification="${esc(ex.justification || '')}">Update justification</button>` : ''}
+            ${ex.review_note ? `<div class="mt-2 text-xs text-slate-500"><span class="font-medium">Review note:</span> ${esc(ex.review_note)}</div>` : ''}
+          </td>
+          <td class="px-3 py-2.5">
+            <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold ${verdictClasses(ex.status)}">${esc(ex.status)}</span>
+            ${ex.reviewed_by ? `<div class="text-xs text-slate-500 mt-1">by ${esc(ex.reviewed_by)}</div>` : ''}
+          </td>
+          <td class="px-3 py-2.5">
+            ${canAct ? `
+              <div class="flex flex-col gap-2">
+                <button class="approve-ex px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs" data-id="${ex.id}" data-scan-id="${ex.scan_id}" data-filename="${esc(ex.filename || '')}">Approve + Re-run Sandbox</button>
+                <button class="reject-ex px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-xs" data-id="${ex.id}" data-scan-id="${ex.scan_id}" data-filename="${esc(ex.filename || '')}">Reject</button>
+              </div>
+            ` : `<span class="text-xs text-slate-400">${ex.status === 'PENDING' ? 'Manager action required' : '—'}</span>`}
+          </td>
+        </tr>`;
+      }).join('');
+
+      tbody.querySelectorAll('.approve-ex').forEach(btn => btn.addEventListener('click', () => handleExceptionDecision(btn.dataset.id, 'approve', btn.dataset.scanId, btn.dataset.filename)));
+      tbody.querySelectorAll('.reject-ex').forEach(btn => btn.addEventListener('click', () => handleExceptionDecision(btn.dataset.id, 'reject', btn.dataset.scanId, btn.dataset.filename)));
+      tbody.querySelectorAll('.edit-justification').forEach(btn => btn.addEventListener('click', async () => {
+        if (isManager()) {
+          showToast('Switch to Developer role to update business justification.', 'warning');
+          return;
+        }
+        const val = await openRbacModal({
+          title: 'Update Business Justification',
+          subtitle: `Scan #${btn.dataset.scanId} — provide context for Security / DBA review.`,
+          label: 'Business justification',
+          value: btn.dataset.justification || '',
+          placeholder: 'Explain why this exception is needed, compensating controls, rollback plan...',
+          confirmText: 'Save Justification',
+          confirmClass: 'bg-blue-600 hover:bg-blue-700',
+          hint: 'Tip: Ctrl/Cmd + Enter to save.'
+        });
+        if (val === null) return;
+        try {
+          await api(`/api/exceptions/scan/${btn.dataset.scanId}/justification`, {
+            method: 'POST',
+            body: JSON.stringify({ scan_id: Number(btn.dataset.scanId), requested_by: 'Developer', justification: (val || '').trim() || 'Pending developer business justification' })
+          });
+          showToast(`Justification updated for Scan #${btn.dataset.scanId}.`, 'success');
+          await Promise.all([loadExceptions(), loadAudit()]);
+        } catch (e) {
+          showToast('Failed to update justification: ' + e.message, 'error');
+        }
+      }));
+    } catch (e) {
+      $('exceptionsTableBody').innerHTML = `<tr><td colspan="7" class="px-3 py-6 text-center text-red-600">Failed to load exceptions: ${esc(e.message)}</td></tr>`;
+    }
+  }
+
+  function showOracleBanner(res) {
+    const banner = $('oracleResultBanner');
+    const exec = (res.execution || res.sandbox || {});
+    const status = exec.status || 'UNKNOWN';
+    const errors = exec.errors || [];
+    const isSuccess = status === 'PASSED';
+    const hasOra = errors.some(e => /ORA-/i.test(e.message || ''));
+    banner.classList.remove('hidden');
+    banner.className = 'mb-4 p-3 rounded-lg border text-sm ' + (
+      isSuccess
+        ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200'
+        : (hasOra ? 'bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200'
+                  : 'bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200')
+    );
+    let detail = (exec.executed || []).map(e => `<div class="mt-1"><span class="font-mono">[${esc(e.index)}] ${esc(e.status)}</span> &mdash; ${esc(e.message || '')}</div>`).join('');
+    banner.innerHTML = `
+      <div class="font-semibold">Oracle Live Execution: ${esc(status)}</div>
+      <div>${esc(exec.message || '')}</div>
+      ${detail}
+      ${hasOra ? '<div class="mt-1 font-medium">ORA- error returned; review statement results above.</div>' : ''}
+    `;
+  }
+
+  async function handleExceptionDecision(reqId, action, scanId, filename) {
+    if (!isManager()) {
+      showToast('Only Security / DBA Manager can approve or reject exceptions. Switch role first.', 'warning');
+      return;
+    }
+    const isApprove = action === 'approve';
+    const note = await openRbacModal({
+      title: isApprove ? 'Approve Exception & Execute on Oracle' : 'Reject Exception Request',
+      subtitle: isApprove
+        ? `Scan #${scanId || '?'} (Req #${reqId}) — SQL will be executed and committed on live Oracle.`
+        : `Scan #${scanId || '?'} (Req #${reqId}) — the scan verdict will remain unchanged.`,
+      label: isApprove ? 'Approval note (optional)' : 'Rejection note (optional)',
+      value: isApprove ? 'Approved after review. Compensating controls documented.' : 'Rejected: remediation required.',
+      placeholder: isApprove ? 'Approval note...' : 'Rejection reason...',
+      confirmText: isApprove ? 'Approve & Execute' : 'Confirm Reject',
+      confirmClass: isApprove ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700',
+      hint: 'Tip: Ctrl/Cmd + Enter to confirm.'
+    });
+    if (note === null) return;
+    try {
+      const url = isApprove
+        ? `/api/approve/${scanId || reqId}`
+        : `/api/exceptions/${reqId}/reject`;
+      const res = await api(url, {
+        method: 'POST',
+        body: JSON.stringify({ reviewed_by: getRole(), review_note: note })
+      });
+      if (isApprove) showOracleBanner(res);
+      await loadExceptions();
+      await loadScanHistory();
+      await loadAudit();
+      await loadKpis();
+      if (currentScan && res.scan_id && currentScan.id === res.scan_id) {
+        const updated = await api(`/api/scans/${res.scan_id}`);
+        renderScanResult(updated);
+      }
+      if (isApprove) {
+        const oracleStatus = (res.execution && res.execution.status) || (res.sandbox && res.sandbox.status) || 'unknown';
+        showToast(`Exception approved — Scan #${res.scan_id} marked APPROVED_WITH_EXCEPTION (Oracle: ${oracleStatus})`, 'success');
+      } else {
+        showToast(`Exception rejected for Scan #${res.scan_id || scanId || '?'}.`, 'warning');
+      }
+    } catch (e) {
+      const banner = $('oracleResultBanner');
+      banner.classList.remove('hidden');
+      banner.className = 'mb-4 p-3 rounded-lg border text-sm bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200';
+      banner.textContent = 'Action failed: ' + e.message;
+      showToast('Action failed: ' + e.message, 'error');
+    }
+  }
+  $('refreshExceptionsBtn').addEventListener('click', loadExceptions);
+
+  // ---------- Audit / KPIs / Scans ----------
+  async function loadKpis() {
+    // KPI widgets removed from UI; keep function as a safe no-op.
+    return;
+  }
+
+  async function loadAudit() {
+    // Audit log removed from UI; keep function as a safe no-op.
+    return;
+  }
+
+  function renderAudit() { return; }
+
+  async function loadScanHistory() {
+    try {
+      const data = await api('/api/scans?limit=200');
+      scansCache = data.scans || [];
+      const tbody = $('scanHistoryBody');
+      if (!scansCache.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="px-3 py-6 text-center text-slate-500">No scans yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = scansCache.map(s => {
+        const executedBy = s.executed_by || (s.source === 'demo_seed' ? 'System' : '—');
+        const approvedBy = s.approved_by ? `<div class="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400">Approved by ${esc(s.approved_by)}</div>` : '';
+        return `
+        <tr>
+          <td class="px-3 py-2.5 font-mono text-xs">#${esc(s.id)}</td>
+          <td class="px-3 py-2.5 text-xs whitespace-nowrap text-slate-500">${esc(fmtTime(s.created_at))}</td>
+          <td class="px-3 py-2.5 text-xs">${esc(s.filename || '')}</td>
+          <td class="px-3 py-2.5 text-xs">
+            <div class="font-medium text-slate-700 dark:text-slate-200">${esc(executedBy)}</div>
+            ${approvedBy}
+          </td>
+          <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded text-[11px] font-semibold ${verdictClasses(s.verdict)}">${esc(s.verdict)}</span></td>
+          <td class="px-3 py-2.5 text-xs">${esc(s.max_severity || 'NONE')}</td>
+          <td class="px-3 py-2.5 text-xs">${esc(s.latency_ms)} ms</td>
+          <td class="px-3 py-2.5 text-xs">${s.false_positive ? '<span class="text-amber-600 font-medium">Yes</span>' : '<span class="text-slate-400">No</span>'}</td>
+          <td class="px-3 py-2.5 text-xs whitespace-nowrap">
+            <a class="text-blue-600 dark:text-blue-400 hover:underline mr-2" href="/api/scans/${s.id}/report?format=json" target="_blank">JSON</a>
+            <a class="text-blue-600 dark:text-blue-400 hover:underline mr-2" href="/api/scans/${s.id}/report?format=html" target="_blank">HTML</a>
+            <button class="text-slate-600 dark:text-slate-300 hover:underline load-scan-btn" data-scan-id="${s.id}">Load</button>
+          </td>
+        </tr>`;
+      }).join('');
+      tbody.querySelectorAll('.load-scan-btn').forEach(btn => btn.addEventListener('click', async () => {
+        try {
+          const scan = await api(`/api/scans/${btn.dataset.scanId}`);
+          $('sqlInput').value = scan.sql_text || '';
+          $('filenameInput').value = scan.filename || 'migration.sql';
+          updateLineCount();
+          renderScanResult(scan);
+          showTab('tab-scanner');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (e) { alert('Failed to load scan: ' + e.message); }
+      }));
+    } catch (e) {
+      console.error('Scan history load failed', e);
+    }
+  }
+
+  $('refreshKpisBtn').addEventListener('click', () => { loadKpis(); loadAudit(); loadScanHistory(); });
+
+  // ---------- Toast ----------
+  function showToast(message, type = 'success') {
+    const host = document.getElementById('toastHost') || document.body;
+    const el = document.createElement('div');
+    const styles = {
+      success: 'bg-emerald-600 text-white border-emerald-500',
+      warning: 'bg-amber-500 text-white border-amber-400',
+      error: 'bg-red-600 text-white border-red-500',
+      info: 'bg-slate-800 text-white border-slate-700'
+    };
+    el.className = `pointer-events-auto max-w-sm w-[360px] px-4 py-3 rounded-lg shadow-lg border text-sm flex items-start gap-3 transition-opacity duration-200 ${styles[type] || styles.info}`;
+    const msg = document.createElement('div');
+    msg.className = 'flex-1 font-medium';
+    msg.textContent = message;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'shrink-0 text-white/80 hover:text-white leading-none text-lg';
+    btn.innerHTML = '&times;';
+    btn.setAttribute('aria-label', 'Dismiss notification');
+    btn.onclick = () => el.remove();
+    el.appendChild(msg);
+    el.appendChild(btn);
+    host.appendChild(el);
+    setTimeout(() => { if (el.isConnected) { el.style.opacity = '0'; setTimeout(() => el.remove(), 200); } }, 4000);
+  }
+
+  // ---------- Reset demo ----------
+  $('resetDemoBtn').addEventListener('click', async () => {
+    if (!confirm('Reset demo data? This will clear scans, audit logs, and exceptions, reseed the 6 demo scenarios, and drop Oracle sandbox tables (if Oracle is configured/reachable).')) return;
+    try {
+      const res = await api('/api/demo/reset', { method: 'POST' });
+      currentScan = null;
+      remediationItems = [];
+      renderRemediationInbox();
+      $('runStatus').textContent = res.message || 'Demo data reset.';
+      $('exceptionSubmitStatus').textContent = '';
+      renderVerdictBadge(null);
+      $('resultSummary').innerHTML = '';
+      $('findingsTableBody').innerHTML = '<tr><td colspan="5" class="px-3 py-8 text-center text-slate-500">Run a validation to see findings.</td></tr>';
+      $('sandboxPanel').innerHTML = 'No sandbox run yet.';
+      $('postScanActions').classList.add('hidden');
+      renderPipeline(defaultPipeline());
+      await Promise.all([loadKpis(), loadAudit(), loadScanHistory(), loadExceptions(), loadRules()]);
+      const msg = res.message || 'Demo history and Oracle sandbox tables reset!';
+      const oracleStatus = (res.oracle_reset && res.oracle_reset.status) || '';
+      const type = oracleStatus === 'RESET' ? 'success' : (oracleStatus === 'SKIPPED' ? 'warning' : 'warning');
+      showToast(msg, type);
+    } catch (e) {
+      showToast('Reset failed: ' + e.message, 'error');
+    }
+  });
+
+  // ---------- Init ----------
+  async function init() {
+    initTheme();
+    renderRoleUI();
+    renderPipeline(defaultPipeline());
+    renderRemediationInbox();
+    updateLineCount();
+    await loadScenarios();
+    if (scenarios.length > 0) {
+      $('scenarioSelect').value = scenarios[0].id;
+      $('sqlInput').value = scenarios[0].sql;
+      $('filenameInput').value = scenarios[0].filename;
+      updateLineCount();
+    }
+    await Promise.all([loadKpis(), loadAudit(), loadScanHistory(), loadExceptions()]);
+  }
+
+  init().catch(err => {
+    console.error('Init failed', err);
+  });
+
+})();
+</script>
+</body>
+</html>
